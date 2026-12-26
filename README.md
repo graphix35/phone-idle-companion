@@ -2,6 +2,10 @@
 
 A zero-placeholder, zero-CDN, liquid-glass localhost web app / PWA designed to run on a **Windows PC or laptop** and display in landscape fullscreen on a **phone or tablet** desk mount.
 
+Use your phone in idle to keep your setup aesthetic!
+
+![Pikachu Desk Dashboard preview](Example.jpeg)
+
 ## Features
 
 - **Mandatory Fullscreen Gate**: Dashboard stays hidden until fullscreen is active; locks landscape orientation where supported and activates **Screen Wake Lock API** (with a hidden muted looping canvas/video fallback for plain LAN HTTP).
