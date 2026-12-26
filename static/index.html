@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a1206" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PikaClock" />
+  <meta name="screen-orientation" content="landscape" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <title>Pikachu Desk Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css?v=8" />
+</head>
+<body>
+  <!-- Fixed full-bleed wallpaper (static poster/gradient fallback + live 1080p looped video) -->
+  <div class="wallpaper-bg" aria-hidden="true"></div>
+  <video
+    id="wallpaper-video"
+    class="wallpaper-video"
+    autoplay
+    loop
+    muted
+    playsinline
+    webkit-playsinline
+    preload="auto"
+    poster="/static/wallpaper.jpg"
+    aria-hidden="true"
+  >
+    <source src="/static/wallpaper.mp4" type="video/mp4" />
+  </video>
+  <div class="wallpaper-vignette" aria-hidden="true"></div>
+
+  <!-- Subtle corner geometric Pikachu ear/tail motifs (global) -->
+  <svg class="ambient-motif motif-tail" viewBox="0 0 120 120" aria-hidden="true">
+    <path d="M18 106 L44 68 L28 62 L66 34 L48 26 L98 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+
+  <!-- Hidden keep-awake fallback video/canvas (activated only if Screen Wake Lock API unavailable) -->
+  <canvas id="wake-canvas" width="2" height="2" aria-hidden="true" hidden></canvas>
+  <video id="wake-video" muted loop playsinline aria-hidden="true" hidden></video>
+
+  <!-- ================================================================
+       HARD REQUIREMENT #1: MANDATORY FULLSCREEN ENTRY GATE
+       ================================================================ -->
+  <section id="fullscreen-gate" class="fullscreen-gate" aria-label="Enter fullscreen to view dashboard">
+    <div class="glass-card gate-card">
+      <!-- Corner Pikachu geometric ears -->
+      <svg class="gate-ears" viewBox="0 0 220 56" aria-hidden="true">
+        <path d="M34 52 L14 8 L66 36" fill="rgba(255,212,59,0.08)" stroke="rgba(255,224,102,0.48)" stroke-width="2" stroke-linejoin="round" />
+        <path d="M186 52 L206 8 L154 36" fill="rgba(255,212,59,0.08)" stroke="rgba(255,224,102,0.48)" stroke-width="2" stroke-linejoin="round" />
+      </svg>
+
+      <div class="gate-header">
+        <svg class="bolt-icon gate-bolt" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13.2 2L4 13.5h6.6L9.4 22 20 10.2h-6.6L13.2 2z" fill="currentColor" />
+        </svg>
+        <span class="gate-kicker">PIKACHU EXCLUSIVE • DESK CLOCK</span>
+      </div>
+
+      <button id="enter-fullscreen-btn" class="gate-btn" type="button" aria-label="Enter Fullscreen">
+        <svg class="gate-expand-icon" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M5 13V5h8M23 5h8v8M31 23v8h-8M13 31H5v-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M5 5l9 9M31 5l-9 9M31 31l-9-9M5 31l9-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+        <span>Enter Fullscreen</span>
+      </button>
+
+      <p class="gate-note">Landscape Mode • Always-On Desk Clock</p>
+      <p id="gate-hint" class="gate-hint" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       MAIN 3-SCREEN INFINITE CAROUSEL DASHBOARD (HIDDEN UNTIL FULLSCREEN)
+       ================================================================ -->
+  <main id="dashboard" class="dashboard" aria-hidden="true" inert>
+    <!-- Subtle top-right exit fullscreen corner button & offline indicator -->
+    <div class="corner-controls">
+      <div id="conn-pill" class="conn-pill" hidden>Reconnecting…</div>
+      <button id="exit-fs-btn" class="corner-fs-btn" type="button" title="Exit Fullscreen" aria-label="Exit Fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 4v5H4M15 4v5h5M15 20v-5h5M9 20v-5H4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Swipeable infinite track: JS clones [3', 1, 2, 3, 1'] -->
+    <div id="carousel-viewport" class="carousel-viewport">
+      <div id="carousel-track" class="carousel-track">
+
+        <!-- ================= SCREEN 1: CLOCK + WEATHER + BATTERY ================= -->
+        <section class="slide slide-clock" data-slide-index="0" aria-label="Always-On Clock and Weather">
+          <!-- 4 subtle corner Pikachu silhouette motifs matching storyboard -->
+          <svg class="pika-corner pika-tl" viewBox="0 0 48 42" aria-hidden="true">
+            <path d="M9 17 L6 3 L18 13 C22 12 26 12 30 13 L42 3 L39 17 C42 22 42 29 36 34 C30 39 18 39 12 34 C6 29 6 22 9 17 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="15" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+            <circle cx="33" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+          </svg>
+          <svg class="pika-corner pika-tr" viewBox="0 0 48 42" aria-hidden="true">
+            <path d="M9 17 L6 3 L18 13 C22 12 26 12 30 13 L42 3 L39 17 C42 22 42 29 36 34 C30 39 18 39 12 34 C6 29 6 22 9 17 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="15" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+            <circle cx="33" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+          </svg>
+          <svg class="pika-corner pika-bl" viewBox="0 0 48 42" aria-hidden="true">
+            <path d="M9 17 L6 3 L18 13 C22 12 26 12 30 13 L42 3 L39 17 C42 22 42 29 36 34 C30 39 18 39 12 34 C6 29 6 22 9 17 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="15" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+            <circle cx="33" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+          </svg>
+          <svg class="pika-corner pika-br" viewBox="0 0 48 42" aria-hidden="true">
+            <path d="M9 17 L6 3 L18 13 C22 12 26 12 30 13 L42 3 L39 17 C42 22 42 29 36 34 C30 39 18 39 12 34 C6 29 6 22 9 17 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="15" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+            <circle cx="33" cy="28" r="2.2" fill="currentColor" opacity="0.65" />
+          </svg>
+
+          <div class="clock-layout">
+            <!-- Left Half: Analog Clock inside Frosted Liquid-Glass Circle -->
+            <div class="clock-left">
+              <div class="glass-card analog-wrap">
+                <svg id="analog-clock" class="analog-clock" viewBox="0 0 240 240" role="img" aria-label="Analog clock">
+                  <defs>
+                    <filter id="hand-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+                      <feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="#FFD43B" flood-opacity="0.45" />
+                    </filter>
+                    <filter id="red-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+                      <feDropShadow dx="0" dy="0" stdDeviation="2.4" flood-color="#E53935" flood-opacity="0.65" />
+                    </filter>
+                  </defs>
+                  <!-- Outer frosted bezel ring -->
+                  <circle cx="120" cy="120" r="110" fill="rgba(22,16,7,0.22)" stroke="rgba(255,224,102,0.34)" stroke-width="1.5" />
+                  <circle cx="120" cy="120" r="103" fill="none" stroke="rgba(255,248,231,0.10)" stroke-width="1" />
+                  <!-- 12 double-line / hollow-bar ticks populated by JS -->
+                  <g id="analog-ticks"></g>
+                  <!-- Hour, Minute, Second hands (rounded rects avoid SVG 0-width filter clipping) -->
+                  <g id="hand-hour" filter="url(#hand-glow)">
+                    <rect x="116.5" y="59" width="7" height="72" rx="3.5" fill="#FFF8E7" />
+                  </g>
+                  <g id="hand-minute" filter="url(#hand-glow)">
+                    <rect x="117.7" y="34" width="4.6" height="98" rx="2.3" fill="#FFF8E7" />
+                  </g>
+                  <g id="hand-second" filter="url(#red-glow)">
+                    <rect x="118.9" y="25" width="2.2" height="118" rx="1.1" fill="#E53935" />
+                    <circle cx="120" cy="138" r="3" fill="#E53935" />
+                  </g>
+                  <circle cx="120" cy="120" r="6" fill="#FFF8E7" stroke="rgba(24,18,8,0.8)" stroke-width="1.5" />
+                  <circle cx="120" cy="120" r="2.6" fill="#E53935" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Right Half: 7-Segment Digital Clock + Date + Weather + Battery -->
+            <div class="clock-right">
+              <div class="glass-card digital-panel">
+                <svg class="card-corner-ear" viewBox="0 0 40 24" aria-hidden="true">
+                  <path d="M2 22 L18 3 L38 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                </svg>
+
+                <!-- Pure local SVG 7-segment clock -->
+                <div class="seg-clock-row" role="timer" aria-live="off">
+                  <svg id="seg-clock-svg" class="seg-clock-svg" viewBox="0 0 436 122" aria-label="Digital clock"></svg>
+                </div>
+
+                <!-- Date line -->
+                <div id="clock-date" class="clock-date">--</div>
+
+                <!-- Weather & Battery Badges -->
+                <div class="clock-badges">
+                  <div id="weather-badge" class="glass-pill weather-badge">
+                    <span id="weather-icon" class="weather-icon" aria-hidden="true"></span>
+                    <div class="weather-copy">
+                      <div class="weather-main">
+                        <span id="weather-temp">--°C</span>
+                        <span class="dot-sep">•</span>
+                        <span id="weather-loc">Local Weather</span>
+                      </div>
+                      <div id="weather-sub" class="weather-sub">Loading weather…</div>
+                    </div>
+                    <span id="weather-stale" class="stale-dot" title="Cached offline reading" hidden></span>
+                  </div>
+
+                  <div id="battery-badge" class="glass-pill battery-badge" hidden>
+                    <svg class="bolt-icon battery-bolt" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M13.2 2L4 13.5h6.6L9.4 22 20 10.2h-6.6L13.2 2z" fill="currentColor" />
+                    </svg>
+                    <span id="battery-text">--%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SCREEN 2: SYSTEM STATS ================= -->
+        <section class="slide slide-stats" data-slide-index="1" aria-label="PC Temperatures and System Stats">
+          <div class="stats-shell">
+            <header class="stats-header">
+              <div class="stats-title-group glass-pill">
+                <span class="live-dot" aria-hidden="true"></span>
+                <svg class="bolt-icon title-bolt-dim" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M13.2 2L4 13.5h6.6L9.4 22 20 10.2h-6.6L13.2 2z" fill="currentColor" />
+                </svg>
+                <h1 id="stats-title" class="stats-title">MY PC • LIVE</h1>
+                <svg class="bolt-icon title-bolt" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M13.2 2L4 13.5h6.6L9.4 22 20 10.2h-6.6L13.2 2z" fill="currentColor" />
+                </svg>
+              </div>
+              <div id="cpu-temp-hint" class="temp-hint-pill" hidden>Run LibreHardwareMonitor for CPU °C</div>
+            </header>
+
+            <!-- Top Row: 3 Bento Cards (CPU, GPU, RAM) -->
+            <div id="stats-row-top" class="stats-row-top">
+              <!-- CPU Card -->
+              <article class="glass-card stat-card gauge-card" id="cpu-card">
+                <div class="card-label-row">
+                  <span id="cpu-label" class="card-label">CPU</span>
+                  <span id="cpu-source-badge" class="mini-badge">LIVE</span>
+                </div>
+                <div class="gauge-body">
+                  <svg class="arc-gauge" viewBox="0 0 120 104" aria-hidden="true">
+                    <path class="arc-track" d="M 18 84 A 48 48 0 1 1 102 84" />
+                    <path id="cpu-arc" class="arc-fill" d="M 18 84 A 48 48 0 1 1 102 84" />
+                  </svg>
+                  <div class="gauge-center">
+                    <div id="cpu-temp" class="gauge-temp">--°C</div>
+                    <div id="cpu-load" class="gauge-sub">0% load</div>
+                  </div>
+                </div>
+                <svg id="cpu-spark" class="sparkline spark-sm" viewBox="0 0 120 20" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </article>
+
+              <!-- GPU Card -->
+              <article class="glass-card stat-card gauge-card" id="gpu-card">
+                <div class="card-label-row">
+                  <span id="gpu-label" class="card-label">GPU</span>
+                  <span id="gpu-vram-badge" class="mini-badge" hidden>--</span>
+                </div>
+                <div class="gauge-body">
+                  <svg class="arc-gauge" viewBox="0 0 120 104" aria-hidden="true">
+                    <path class="arc-track" d="M 18 84 A 48 48 0 1 1 102 84" />
+                    <path id="gpu-arc" class="arc-fill" d="M 18 84 A 48 48 0 1 1 102 84" />
+                  </svg>
+                  <div class="gauge-center">
+                    <div id="gpu-temp" class="gauge-temp">--°C</div>
+                    <div id="gpu-load" class="gauge-sub">0% load</div>
+                  </div>
+                </div>
+                <svg id="gpu-spark" class="sparkline spark-sm" viewBox="0 0 120 20" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </article>
+
+              <!-- RAM Card -->
+              <article class="glass-card stat-card ram-card" id="ram-card">
+                <div class="card-label-row">
+                  <span id="ram-label" class="card-label">MEMORY • RAM</span>
+                  <span id="ram-pct" class="mini-badge badge-gold">0%</span>
+                </div>
+                <div class="ram-main">
+                  <div id="ram-used" class="ram-value">0.0</div>
+                  <div id="ram-total" class="ram-denom">/ -- GB</div>
+                </div>
+                <div class="capsule-track" role="progressbar" aria-label="RAM usage">
+                  <div id="ram-bar" class="capsule-fill"></div>
+                </div>
+                <div class="spark-caption">
+                  <span>Usage history</span>
+                  <span id="ram-free">-- GB free</span>
+                </div>
+                <svg id="ram-spark" class="sparkline spark-md" viewBox="0 0 160 32" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </article>
+            </div>
+
+            <!-- Bottom Row: 2 Required Cards (SSD R/W + Wi-Fi Down/Up) -->
+            <div id="stats-row-bottom" class="stats-row-bottom">
+              <!-- SSD Read & Write Card -->
+              <article class="glass-card stat-card io-card" id="ssd-card">
+                <div class="card-label-row">
+                  <span id="ssd-label" class="card-label">SSD • READ / WRITE</span>
+                  <span class="mini-badge">LIVE I/O</span>
+                </div>
+                <div class="io-grid">
+                  <div class="io-metric">
+                    <div class="io-head">
+                      <span class="io-arrow io-down">↓ R</span>
+                      <span id="ssd-read" class="io-val">0.0 MB/s</span>
+                    </div>
+                    <div class="io-bar-track"><div id="ssd-read-bar" class="io-bar-fill fill-gold"></div></div>
+                  </div>
+                  <div class="io-metric">
+                    <div class="io-head">
+                      <span class="io-arrow io-up">↑ W</span>
+                      <span id="ssd-write" class="io-val">0.0 MB/s</span>
+                    </div>
+                    <div class="io-bar-track"><div id="ssd-write-bar" class="io-bar-fill fill-orange"></div></div>
+                  </div>
+                </div>
+                <svg id="ssd-spark" class="sparkline spark-io" viewBox="0 0 240 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </article>
+
+              <!-- Wi-Fi / Network Download & Upload Card -->
+              <article class="glass-card stat-card io-card" id="net-card">
+                <div class="card-label-row">
+                  <span id="net-label" class="card-label">WI-FI / NET • DOWN / UP</span>
+                  <span id="net-iface" class="mini-badge">Wi-Fi</span>
+                </div>
+                <div class="io-grid">
+                  <div class="io-metric">
+                    <div class="io-head">
+                      <span class="io-arrow io-down">↓ DN</span>
+                      <span id="net-down" class="io-val">0 Kbps</span>
+                    </div>
+                    <div class="io-bar-track"><div id="net-down-bar" class="io-bar-fill fill-gold"></div></div>
+                  </div>
+                  <div class="io-metric">
+                    <div class="io-head">
+                      <span class="io-arrow io-up">↑ UP</span>
+                      <span id="net-up" class="io-val">0 Kbps</span>
+                    </div>
+                    <div class="io-bar-track"><div id="net-up-bar" class="io-bar-fill fill-orange"></div></div>
+                  </div>
+                </div>
+                <svg id="net-spark" class="sparkline spark-io" viewBox="0 0 240 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SCREEN 3: SPOTIFY (ZEN BROWSER) ================= -->
+        <section class="slide slide-media" data-slide-index="2" aria-label="Spotify Media Controller">
+          <div class="glass-card media-shell">
+            <!-- Corner geometric Pikachu ear accents -->
+            <svg class="card-corner-ear" viewBox="0 0 40 24" aria-hidden="true">
+              <path d="M2 22 L18 3 L38 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+
+            <!-- State A: Active Media Session -->
+            <div id="media-active" class="media-active" hidden>
+              <div class="media-art-col">
+                <div class="media-art-stage">
+                  <!-- Pikachu yellow-orange liquid-wave aura visualizer around album art -->
+                  <canvas id="media-viz-canvas" class="media-viz-canvas" width="360" height="360" aria-hidden="true"></canvas>
+                  <div id="media-art-frame" class="media-art-frame">
+                  <img id="media-art-img" class="media-art-img" alt="Album cover artwork" hidden />
+                  <!-- Fallback Spinning Pikachu Vinyl Record SVG -->
+                  <svg id="media-vinyl" class="pikachu-vinyl" viewBox="0 0 200 200" aria-label="Pikachu vinyl record">
+                    <defs>
+                      <radialGradient id="vinyl-sheen" cx="35%" cy="30%" r="70%">
+                        <stop offset="0%" stop-color="#3c3018" />
+                        <stop offset="55%" stop-color="#151008" />
+                        <stop offset="100%" stop-color="#0b0804" />
+                      </radialGradient>
+                    </defs>
+                    <circle cx="100" cy="100" r="95" fill="url(#vinyl-sheen)" stroke="rgba(255,212,59,0.45)" stroke-width="2" />
+                    <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(255,212,59,0.16)" stroke-width="1" />
+                    <circle cx="100" cy="100" r="70" fill="none" stroke="rgba(255,212,59,0.14)" stroke-width="1" />
+                    <circle cx="100" cy="100" r="58" fill="none" stroke="rgba(255,212,59,0.16)" stroke-width="1" />
+                    <path d="M36 72 A70 70 0 0 1 88 31" fill="none" stroke="rgba(255,248,231,0.18)" stroke-width="4" stroke-linecap="round" />
+                    <path d="M164 128 A70 70 0 0 1 112 169" fill="none" stroke="rgba(255,248,231,0.14)" stroke-width="4" stroke-linecap="round" />
+                    <!-- Golden Pikachu center label -->
+                    <circle cx="100" cy="100" r="38" fill="#FFD43B" stroke="#181208" stroke-width="3" />
+                    <path d="M76 80 L68 58 L90 73" fill="#FFD43B" stroke="#181208" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M124 80 L132 58 L110 73" fill="#FFD43B" stroke="#181208" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M104 78 L88 102 h11 l-3 22 16-25 h-11 z" fill="#181208" />
+                    <circle cx="80" cy="106" r="5" fill="#E53935" opacity="0.88" />
+                    <circle cx="120" cy="106" r="5" fill="#E53935" opacity="0.88" />
+                    <circle cx="100" cy="100" r="6" fill="#181208" stroke="#FFF8E7" stroke-width="1.5" />
+                  </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div class="media-info-col">
+                <div class="media-source-row">
+                  <span id="media-status-dot" class="status-dot"></span>
+                  <span id="media-source-badge" class="media-source-badge">Zen Browser • Windows Media</span>
+                </div>
+
+                <div class="marquee-wrap" id="title-wrap">
+                  <div id="media-title" class="media-title">Track Title</div>
+                </div>
+                <div id="media-artist" class="media-artist">Artist</div>
+
+                <!-- Seekable Progress Bar -->
+                <div class="seek-section" data-no-swipe="true">
+                  <div id="seek-bar" class="seek-bar" role="slider" aria-label="Seek track position" tabindex="0" data-no-swipe="true">
+                    <div class="seek-track">
+                      <div id="seek-fill" class="seek-fill"></div>
+                      <div id="seek-thumb" class="seek-thumb"></div>
+                    </div>
+                  </div>
+                  <div class="seek-times">
+                    <span id="media-pos">0:00</span>
+                    <span id="media-dur">0:00</span>
+                  </div>
+                </div>
+
+                <!-- EXACTLY 5 Oversized Transport Buttons in Required Order -->
+                <div class="transport-row" role="group" aria-label="Media playback controls">
+                  <!-- 1. Previous Song -->
+                  <button class="ctrl-btn" type="button" data-action="prev" aria-label="Previous song">
+                    <svg viewBox="0 0 28 28" aria-hidden="true">
+                      <rect x="5" y="6" width="3.5" height="16" rx="1.4" fill="currentColor" />
+                      <path d="M22 6.8L10.2 14 22 21.2V6.8z" fill="currentColor" />
+                    </svg>
+                  </button>
+
+                  <!-- 2. Seek -10 Seconds -->
+                  <button class="ctrl-btn ctrl-seek" type="button" data-action="seek_back" aria-label="Seek back 10 seconds">
+                    <svg viewBox="0 0 28 28" aria-hidden="true">
+                      <path d="M13.5 6A8.5 8.5 0 1 1 6 17.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                      <path d="M14 2.5L9.5 6.3 14 9.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span class="seek-label">10</span>
+                  </button>
+
+                  <!-- 3. Play / Pause (center primary amber button) -->
+                  <button id="play-pause-btn" class="ctrl-btn ctrl-primary" type="button" data-action="play_pause" aria-label="Play or pause">
+                    <svg id="icon-play" viewBox="0 0 28 28" aria-hidden="true">
+                      <path d="M8.5 5.6L23 14 8.5 22.4V5.6z" fill="currentColor" />
+                    </svg>
+                    <svg id="icon-pause" viewBox="0 0 28 28" aria-hidden="true" hidden>
+                      <rect x="7" y="5.5" width="5" height="17" rx="2" fill="currentColor" />
+                      <rect x="16" y="5.5" width="5" height="17" rx="2" fill="currentColor" />
+                    </svg>
+                  </button>
+
+                  <!-- 4. Seek +10 Seconds -->
+                  <button class="ctrl-btn ctrl-seek" type="button" data-action="seek_forward" aria-label="Seek forward 10 seconds">
+                    <svg viewBox="0 0 28 28" aria-hidden="true">
+                      <path d="M14.5 6A8.5 8.5 0 1 0 22 17.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                      <path d="M14 2.5L18.5 6.3 14 9.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span class="seek-label">10</span>
+                  </button>
+
+                  <!-- 5. Next Song -->
+                  <button class="ctrl-btn" type="button" data-action="next" aria-label="Next song">
+                    <svg viewBox="0 0 28 28" aria-hidden="true">
+                      <path d="M6 6.8L17.8 14 6 21.2V6.8z" fill="currentColor" />
+                      <rect x="19.5" y="6" width="3.5" height="16" rx="1.4" fill="currentColor" />
+                    </svg>
+                  </button>
+                </div>
+
+                <!-- Touch-Friendly Volume Control Row -->
+                <div class="volume-row" data-no-swipe="true">
+                  <button id="vol-mute-btn" class="vol-mute-btn" type="button" aria-label="Toggle mute" data-no-swipe="true">
+                    <svg id="vol-icon-high" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor" />
+                      <path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.2 8.2 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <svg id="vol-icon-low" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor" />
+                      <path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <svg id="vol-icon-muted" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor" opacity="0.72" />
+                      <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="#E53935" stroke-width="2.2" stroke-linecap="round" />
+                    </svg>
+                  </button>
+                  <div id="vol-bar" class="vol-bar" role="slider" aria-label="Master volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" data-no-swipe="true">
+                    <div class="vol-track">
+                      <div id="vol-fill" class="vol-fill"></div>
+                      <div id="vol-thumb" class="vol-thumb"></div>
+                    </div>
+                  </div>
+                  <span id="vol-pct" class="vol-pct">--%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- State B: No Music Playing / Spotify Not Open -->
+            <div id="media-empty" class="media-empty">
+              <div class="empty-art-wrap">
+                <svg class="sleeping-vinyl" viewBox="0 0 160 140" aria-hidden="true">
+                  <circle cx="78" cy="78" r="52" fill="rgba(18,13,6,0.78)" stroke="rgba(255,212,59,0.42)" stroke-width="2" />
+                  <circle cx="78" cy="78" r="39" fill="none" stroke="rgba(255,212,59,0.16)" stroke-width="1.2" />
+                  <circle cx="78" cy="78" r="22" fill="rgba(255,212,59,0.88)" />
+                  <path d="M81 65 L71 80 h6 l-2 12 10-14 h-6 z" fill="#181208" />
+                  <!-- Sleeping zZz + tiny ear tips -->
+                  <path d="M56 38 L46 16 L68 30" fill="rgba(255,212,59,0.18)" stroke="rgba(255,224,102,0.55)" stroke-width="1.8" stroke-linejoin="round" />
+                  <path d="M100 38 L110 16 L88 30" fill="rgba(255,212,59,0.18)" stroke="rgba(255,224,102,0.55)" stroke-width="1.8" stroke-linejoin="round" />
+                  <text x="116" y="42" fill="#FFD43B" font-size="18" font-weight="700" opacity="0.82">z</text>
+                  <text x="128" y="29" fill="#FFA500" font-size="14" font-weight="700" opacity="0.7">z</text>
+                  <text x="139" y="19" fill="#FFF8E7" font-size="11" font-weight="700" opacity="0.55">z</text>
+                </svg>
+              </div>
+              <h2 id="empty-title" class="empty-title">No Music Playing on Browser</h2>
+              <p id="empty-status" class="empty-sub">Tap below to launch Spotify Web and take control here</p>
+              <button id="launch-spotify-btn" class="launch-btn" type="button">
+                <svg class="bolt-icon launch-bolt" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M13.2 2L4 13.5h6.6L9.4 22 20 10.2h-6.6L13.2 2z" fill="currentColor" />
+                </svg>
+                <span id="launch-spotify-label">Launch Spotify Web</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- Backup Weak-Touchscreen Navigation Arrows -->
+    <button id="nav-prev" class="edge-nav edge-left" type="button" aria-label="Previous screen">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+    <button id="nav-next" class="edge-nav edge-right" type="button" aria-label="Next screen">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+
+    <!-- 3-Dot Pagination with Generous Hit Padding -->
+    <nav id="pagination-dots" class="pagination-dots" aria-label="Screen navigation">
+      <button class="dot-btn is-active" type="button" data-goto="0" aria-label="Clock screen"><span class="dot-pip"></span></button>
+      <button class="dot-btn" type="button" data-goto="1" aria-label="System stats screen"><span class="dot-pip"></span></button>
+      <button class="dot-btn" type="button" data-goto="2" aria-label="Spotify controller screen"><span class="dot-pip"></span></button>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="/static/app.js?v=8"></script>
+</body>
+</html>

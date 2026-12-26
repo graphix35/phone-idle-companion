@@ -1,0 +1,21 @@
+# Core web server
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+httpx>=0.27.0
+psutil>=6.0.0
+
+# Optional for regenerating PWA icons
+Pillow>=10.0.0
+
+# Timezone database (Windows lacks built-in zoneinfo tzdata)
+tzdata>=2024.1
+
+# Windows WMI access (optional CPU temp fallback for LibreHardwareMonitor / ACPI)
+pywin32>=306; sys_platform == "win32"
+
+# Windows System Media Transport Controls (SMTC)
+winrt-runtime>=3.0.0; sys_platform == "win32"
+winrt-Windows.Media.Control>=3.0.0; sys_platform == "win32"
+winrt-Windows.Storage.Streams>=3.0.0; sys_platform == "win32"
+winrt-Windows.Foundation>=3.0.0; sys_platform == "win32"
+winrt-Windows.Foundation.Collections>=3.0.0; sys_platform == "win32"

@@ -1,0 +1,17 @@
+# Local user configuration & runtime caches (never share)
+.env
+.weather_cache.json
+
+# Python bytecode & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
